@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>어지럼VR v3.0 — 해부학 정밀 모드</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,sans-serif;background:#060620;color:#fff;overflow:hidden;height:100dvh;touch-action:none;-webkit-user-select:none}
+#canvas{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:1}
+#overlay{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(6,6,32,0.92);z-index:999;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:40px;text-align:center;gap:12px;pointer-events:auto}
+#overlay.hide{display:none}
+#overlay h2{font-size:22px;font-weight:700}
+#overlay p{font-size:13px;opacity:0.6;max-width:300px;line-height:1.5}
+#overlay .bp{padding:13px 32px;border:none;border-radius:28px;font-size:16px;font-weight:600;cursor:pointer;width:250px;transition:.2s}
+#overlay .bp:active{transform:scale(0.96)}
+.bp1{background:#2266ff;color:#fff}
+.bp2{background:#44aa66;color:#fff}
+.bp3{background:#ff8844;color:#fff;font-size:12px;padding:9px 18px;width:auto}
+#calGauge{width:100%;height:60px;position:relative;margin:6px 0;background:rgba(255,255,255,0.04);border-radius:10px;overflow:hidden}
+#calBarBg{position:absolute;left:8%;right:8%;top:50%;height:3px;background:rgba(255,255,255,0.1);border-radius:1.5px;transform:translateY(-50%)}
+#calBarFill{position:absolute;left:50%;width:0%;top:50%;height:3px;background:#44ff88;border-radius:1.5px;transform:translateY(-50%);transition:width .15s}
+#calBarCenter{position:absolute;left:50%;width:2px;height:24px;background:#44ff88;top:50%;transform:translate(-50%,-50%);border-radius:1px}
+#calBarCur{position:absolute;top:50%;width:5px;height:20px;background:#ff8844;border-radius:2px;transition:left .08s;transform:translate(-50%,-50%)}
+#modeTag{position:absolute;top:6px;right:44px;z-index:20;font-size:9px;padding:2px 6px;border-radius:8px;background:rgba(255,255,255,0.1)}
+#hud{position:absolute;bottom:0;left:0;right:0;padding:8px 14px 14px;background:linear-gradient(transparent,rgba(6,6,32,0.8) 40%,rgba(6,6,32,0.95));z-index:10;pointer-events:none}
+#sL{font-size:10px;opacity:0.3;letter-spacing:1px;text-align:center}
+#sN{font-size:15px;font-weight:600;text-align:center;margin:1px 0 2px}
+#aR{display:flex;align-items:baseline;justify-content:center;gap:2px}
+#aV{font-size:48px;font-weight:700;line-height:1}
+#aU{font-size:14px;opacity:0.3}
+#canInfo{font-size:10px;opacity:0.4;text-align:center;margin:1px 0}
+#sR{display:flex;justify-content:center;align-items:center;gap:6px;margin:2px 0 1px}
+#sI{font-size:18px}#sT{font-size:12px;opacity:0.6}
+#tm{text-align:center;font-size:20px;font-weight:300}
+#dir{display:flex;justify-content:center;align-items:center;gap:5px;margin:2px 0 0;min-height:24px}
+#dArr{font-size:26px;line-height:1;width:32px;text-align:center}
+#dTxt{font-size:12px;opacity:0.75}
+#prog{position:absolute;top:42px;left:10px;right:10px;display:flex;gap:2px;z-index:10}
+.dot{flex:1;height:3px;border-radius:2px;transition:.35s}
+.dp{background:rgba(255,255,255,0.08)}.da{background:#3399ff;box-shadow:0 0 5px #3399ff}.dd{background:#22cc66;box-shadow:0 0 3px #22cc66}
+#guide{position:absolute;top:40%;left:50%;transform:translate(-50%,-50%);width:84%;padding:12px 14px;background:rgba(0,0,0,0.5);border-radius:12px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);text-align:center;font-size:15px;font-weight:500;line-height:1.4;opacity:0;transition:opacity .45s;z-index:5;pointer-events:none;border:1px solid rgba(255,255,255,0.04)}
+#guide.show{opacity:1}
+#ctrl{position:absolute;top:5px;left:5px;right:5px;display:flex;gap:3px;z-index:20;flex-wrap:wrap}
+.btn{padding:5px 12px;border:1px solid rgba(255,255,255,0.12);background:rgba(255,255,255,0.05);color:#fff;border-radius:14px;font-size:10px;cursor:pointer;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.btn:active{transform:scale(0.95)}
+.bg{background:#2266ff;border-color:#2266ff}
+.br{background:#ff3344;border-color:#ff3344}
+#canalLabel{position:absolute;top:20%;left:50%;transform:translateX(-50%);z-index:4;font-size:11px;opacity:0.3;letter-spacing:1px;pointer-events:none}
+</style>
+</head>
+<body>
+
+<div id="overlay">
+  <h2>🧠 어지럼VR v3.0</h2>
+  <p style="font-size:11px;opacity:0.4">해부학 정밀 모드</p>
+  <p>VR 기기에 넣고 사용하세요</p>
+  <button class="bp bp1" id="bNormal">👉 터치 모드</button>
+  <button class="bp bp3" id="bVRMode">🥽 VR 보정 모드</button>
+  <div id="calSection" style="display:none;width:100%;max-width:300px;margin-top:6px">
+    <p style="font-size:12px">머리를 똑바로 하고 🔘 보정 버튼을 누르세요</p>
+    <div id="calGauge">
+      <div id="calBarBg"></div><div id="calBarFill"></div><div id="calBarCenter"></div><div id="calBarCur"></div>
+    </div>
+    <div style="display:flex;justify-content:space-between;font-size:9px;opacity:0.3">
+      <span>-45°</span><span>0°</span><span>+45°</span>
+    </div>
+    <button class="bp bp2" id="bCalibrate" style="margin-top:6px;font-size:14px;padding:11px 26px">🎯 보정하기</button>
+  </div>
+</div>
+
+<div id="modeTag">👆 터치</div>
+<div id="ctrl">
+  <button class="btn bg" id="bStart">▶ 시작</button>
+  <button class="btn" id="bReset" style="display:none">↺</button>
+  <button class="btn" id="bCalBtn" style="display:none">🎯 재보정</button>
+</div>
+<div id="prog"></div>
+<div id="canvas"></div>
+<div id="canalLabel">│ 우측 후반고리관 │</div>
+<div id="guide">▶ 시작을 누르면 Epley가 시작됩니다</div>
+<div id="hud">
+  <div id="sL">준비</div>
+  <div id="sN">—</div>
+  <div id="aR"><span id="aV">0</span><span id="aU">°</span></div>
+  <div id="canInfo">후반고리관: 0° (시상면 기준 52°)</div>
+  <div id="sR"><span id="sI">⚪</span><span id="sT">대기</span></div>
+  <div id="tm">—</div>
+  <div id="dir"><span id="dArr">·</span><span id="dTxt">준비</span></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// ===== Audio =====
+let actx=null;
+function initAudio(){if(!actx)actx=new(window.AudioContext||window.webkitAudioContext)()}
+function beep(f,d,t='sine',v=0.3){if(!actx||actx.state==='suspended'){if(actx)actx.resume();return}const o=actx.createOscillator(),g=actx.createGain();o.type=t;o.frequency.value=f;g.gain.setValueAtTime(v,actx.currentTime);g.gain.exponentialRampToValueAtTime(0.001,actx.currentTime+d);o.connect(g);g.connect(actx.destination);o.start(actx.currentTime);o.stop(actx.currentTime+d)}
+function sStart(){beep(523,0.1);setTimeout(()=>beep(659,0.1),100);setTimeout(()=>beep(784,0.15),200)}
+function sCorr(){beep(880,0.08,'sine',0.15)}
+function sComp(){beep(1047,0.15);setTimeout(()=>beep(1319,0.2),150)}
+function sErr(){beep(220,0.25,'sawtooth',0.1)}
+function sStep(){beep(660,0.06,'sine',0.12)}
+function sFin(){[0,100,200,300,400].forEach((d,i)=>setTimeout(()=>beep([523,659,784,1047,1319][i],0.12),d))}
+
+// ===== 해부학 상수 =====
+const PSC_ANGLE = 52; // 후반고리관 시상면 기준 각도: 49°~56°, 평균 52°
+const VR_ROLL = 0;    // VR 기기 내 스마트폰 장착 각도 오프셋
+
+// ===== Sensor & Cal =====
+let rawA=0,rawB=0,rawG=0, a=0,b=0,g=0;
+let calG=0,calB=0,calibrated=false, sensorActive=true, mode='touch';
+
+function applyCal(gr,bet){
+  if(calibrated){g=gr-calG;b=bet-calB}else{g=gr;b=bet}
+  if(g>180)g-=360;if(g<-180)g+=360;
+}
+
+// ===== Touch =====
+let tx=0,ty=0;
+document.addEventListener('touchstart',e=>{const t=e.touches[0];tx=t.clientX;ty=t.clientY},{passive:true});
+document.addEventListener('touchmove',e=>{
+  if(!sensorActive&&mode!=='touch')return;
+  const t=e.touches[0];const dx=t.clientX-tx,dy=t.clientY-ty;
+  if(Math.abs(dx)>Math.abs(dy)*1.5){rawG+=dx*0.25;if(rawG<-90)rawG=-90;if(rawG>90)rawG=90}else{rawB+=dy*0.25;if(rawB<-90)rawB=-90;if(rawB>90)rawB=90}
+  tx=t.clientX;ty=t.clientY;applyCal(rawG,rawB);onUpdate()
+},{passive:true});
+
+// ===== Sensor =====
+function trySensor(cb){
+  window.addEventListener('deviceorientation',e=>{
+    if(e.gamma!==null&&e.beta!==null){
+      rawA=e.alpha||0;rawB=e.beta||0;rawG=e.gamma||0;applyCal(rawG,rawB);
+      if(!sensorActive){sensorActive=true;mode='sensor';$e('modeTag').textContent='📱 센서'}
+      onUpdate();
+    }
+  },true);
+  setTimeout(()=>{if(!sensorActive){sensorActive=true;mode='touch'}$e('modeTag').textContent=mode==='sensor'?'📱 센서':'👆 터치';if(cb)cb()},3000);
+}
+
+// ===== VR Calibration =====
+let vrMode=false, calInt=null;
+function startCalibration(){
+  initAudio(); $e('overlay').querySelector('p').textContent='머리를 똑바로 한 상태에서 보정 버튼을 누르세요';
+  $e('calSection').style.display='block';
+  $e('bNormal').style.display='none'; $e('bVRMode').style.display='none';
+  vrMode=true;
+  trySensor(()=>{
+    calInt=setInterval(()=>{
+      if(!calibrated&&vrMode){
+        const pct = ((rawG+45)/90)*100;
+        $e('calBarCur').style.left = Math.max(4,Math.min(96,pct))+'%';
+        $e('calBarFill').style.width = Math.abs(50-pct)*0.4+'%';
+      }
+    },80);
+  });
+}
+function doCalibrate(){
+  calG=rawG; calB=rawB; calibrated=true;
+  g=rawG-calG; b=rawB-calB;
+  if(calInt)clearInterval(calInt);
+  $e('overlay').querySelector('h2').textContent='✅ 보정 완료!';
+  $e('overlay').querySelector('p').textContent='후반고리관 기준 각도 설정됨';
+  $e('calSection').style.display='none';
+  const btns=$e('overlay').querySelectorAll('.bp'); btns.forEach(b=>b.style.display='none');
+  const goBtn=document.createElement('button'); goBtn.className='bp bp2'; goBtn.textContent='🚀 Epley 시작'; goBtn.onclick=launchApp;
+  $e('overlay').appendChild(goBtn);
+  $e('canInfo').textContent='✅ 보정됨 | 후반고리관 시상면 기준 '+PSC_ANGLE+'°';
+  sStart();
+}
+function launchApp(){
+  initAudio(); $e('overlay').classList.add('hide');
+  $e('bCalBtn').style.display=calibrated?'inline-block':'none';
+  sStart();
+}
+$e=id=>document.getElementById(id);
+$e('bNormal').addEventListener('click',()=>{mode='touch';sensorActive=true;trySensor();launchApp()});
+$e('bVRMode').addEventListener('click',startCalibration);
+$e('bCalibrate').addEventListener('click',doCalibrate);
+$e('bCalBtn').addEventListener('click',()=>{calibrated=false;g=rawG;b=rawB;startCalibration()});
+
+// ===== Epley =====
+const SS=[
+  {n:'① 우측 45° 회전',g:'고개를 오른쪽 45° → 후반고리관이 시상면과 평행',t:'고개를 오른쪽 45도',r:{g:[35,55],b:[-5,10]},h:0,desc:'후반고리관이 시상면과 평행해집니다'},
+  {n:'② 눕기+30° 숙임',g:'천천히 누우며 고개 30° 숙임',t:'30초 유지 천천히 누우세요',r:{g:[35,55],b:[-35,-15]},h:30,desc:'후반고리관이 지면과 수직 → 이석이 중력방향으로'},
+  {n:'③ 좌측 90°',g:'머리만 왼쪽 90° → 이석이 관 따라 이동',t:'머리만 왼쪽 90도 30초',r:{g:[-95,-75],b:[-35,-15]},h:30,desc:'이석이 관을 따라 아래로 이동 중'},
+  {n:'④ 몸까지 좌측',g:'몸까지 왼쪽 135° → 이석이 관 밖으로',t:'몸통 왼쪽 30초 마지막',r:{g:[-140,-120],b:[-25,-5]},h:30,desc:'이석이 관 입구에 도달'},
+  {n:'⑤ 천천히 앉기',g:'천천히 앉기 → 이석 원위치',t:'치료 완료',r:{g:[-15,15],b:[-5,15]},h:10,desc:'이석이 원래 위치로 복귀'}
+];
+let cur=-1,run=false,hs=0,hi=null;
+const eV=$e('aV'),eL=$e('sL'),eN=$e('sN'),eI=$e('sI'),eT=$e('sT'),eM=$e('tm'),eG=$e('guide'),eB=$e('bStart'),eR=$e('bReset'),eDA=$e('dArr'),eDT=$e('dTxt'),eCI=$e('canInfo');
+SS.forEach((_,i)=>{const d=document.createElement('div');d.className='dot dp';d.id='d'+i;$e('prog').appendChild(d)});
+function iR(v,mn,mx){return v>=mn&&v<=mx}
+function aS(s){return iR(g,s.r.g[0],s.r.g[1])&&iR(b,s.r.b[0],s.r.b[1])}
+
+function updateDir(s){
+  if(!s||s.h===0){eDA.textContent='·';eDT.textContent='준비';return}
+  const gm=(s.r.g[0]+s.r.g[1])/2,bm=(s.r.b[0]+s.r.b[1])/2;
+  const gL=g<gm-3,gR=g>gm+3,bU=b<bm-3,bD=b>bm+3;
+  let a='·',tx='올바른 위치';
+  if(gL&&bU){a='↗';tx='오른쪽+더 숙이기'}
+  else if(gL&&bD){a='↘';tx='오른쪽+덜 숙이기'}
+  else if(gR&&bU){a='↖';tx='왼쪽+더 숙이기'}
+  else if(gR&&bD){a='↙';tx='왼쪽+덜 숙이기'}
+  else if(gL){a='→';tx='오른쪽으로 더'}
+  else if(gR){a='←';tx='왼쪽으로 더'}
+  else if(bU){a='↑';tx='더 숙이기'}
+  else if(bD){a='↓';tx='덜 숙이기'}
+  else{a='●';tx='✅ 정확! 유지하세요'}
+  eDA.textContent=a;eDT.textContent=tx;
+}
+
+function gS(idx){
+  cur=idx;const s=SS[idx];
+  eL.textContent='단계 '+(idx+1)+'/5';eN.textContent=s.n;eG.textContent=s.g;eG.classList.add('show');
+  document.querySelectorAll('.dot').forEach((d,i)=>{d.className='dot'+(i<idx?' dd':i===idx?' da':' dp')});
+  eCI.textContent=s.desc;
+  spk(s.t);sStep();
+  if(s.h>0){hs=0;if(hi)clearInterval(hi);hi=setInterval(()=>{if(run&&cur===idx){if(aS(s)){hs++;if(hs%5===0&&hs>0)sCorr()}else{hs=0}}},1000)}
+}
+function nS(){if(cur>=SS.length-1){fin();return}gS(cur+1)}
+let prevOk=false;
+
+function onUpdate(){
+  eV.textContent=Math.round(g);
+  if(!run||cur<0){eI.textContent='⚪';eT.textContent='대기';eM.textContent='—';eDA.textContent='·';eDT.textContent='준비';return}
+  const s=SS[cur];if(!s)return;
+  updateDir(s);
+  if(s.h===0){eI.textContent='🟢';eT.textContent='준비';eM.textContent='✅';return}
+  const ok=aS(s);
+  if(ok){
+    if(hs>=s.h){eI.textContent='🟢';eT.textContent='완료!';eM.textContent='✅';if(prevOk&&hs===s.h)sComp();setTimeout(()=>{if(run&&cur===s.id)nS()},1200)}
+    else{const r=s.h-hs;eI.textContent='🟡';eT.textContent='유지 중';eM.textContent=r+'초';eCI.textContent=s.desc+' ('+r+'초)';if(!prevOk)sCorr()}
+  }else{if(hs>0&&prevOk)sErr();hs=0;eI.textContent='🔴';eT.textContent='방향 가이드 따라 이동';eM.textContent='--'}
+  prevOk=ok;
+}
+
+function start(){if(run){fin();return}
+  initAudio();sStart();run=true;cur=-1;
+  eB.textContent='⏹';eB.className='btn br';eR.style.display='inline-block';
+  eI.textContent='⚪';eT.textContent='준비 중';spk('어지럼VR 시작합니다');setTimeout(()=>gS(0),2000);}
+function fin(){run=false;if(hi)clearInterval(hi);sFin();
+  eB.textContent='▶ 시작';eB.className='btn bg';eR.style.display='none';
+  eI.textContent='🎉';eT.textContent='완료!';eM.textContent='🎊';
+  eCI.textContent='🎉 이석 원위치 복귀 완료!';eCI.style.opacity='0.8';
+  eG.textContent='🎉 치료 완료! 이석이 원래 위치로 돌아왔습니다';eG.classList.add('show');cur=-1;
+  document.querySelectorAll('.dot').forEach(d=>d.className='dot dd');
+  spk('치료 완료 충분히 휴식하세요');}
+function reset(){
+  if(hi)clearInterval(hi);run=false;cur=-1;eCI.style.opacity='0.4';
+  eB.textContent='▶ 시작';eB.className='btn bg';eR.style.display='none';
+  eI.textContent='⚪';eT.textContent='대기';eM.textContent='—';
+  eG.textContent='▶ 시작을 누르면 시작됩니다';eG.classList.add('show');
+  eL.textContent='준비';eN.textContent='—';eDA.textContent='·';eDT.textContent='준비';eCI.textContent='후반고리관: 시상면 기준 '+PSC_ANGLE+'°';
+  document.querySelectorAll('.dot').forEach(d=>d.className='dot dp');}
+function spk(t){if(!('speechSynthesis'in window))return;window.speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='ko-KR';u.rate=0.82;u.onstart=()=>initAudio();window.speechSynthesis.speak(u)}
+eB.addEventListener('click',start);eR.addEventListener('click',reset);
+
+// ===== Three.js (해부학 정밀 모델) =====
+const ct=$e('canvas');const W=innerWidth,H=innerHeight;
+const sc=new THREE.Scene();sc.background=new THREE.Color(0x060620);
+const ca=new THREE.PerspectiveCamera(40,W/H,0.1,100);ca.position.set(2.5,1.5,5);ca.lookAt(0,0,0);
+const rn=new THREE.WebGLRenderer({antialias:true});rn.setSize(W,H);rn.setPixelRatio(Math.min(devicePixelRatio,2));ct.appendChild(rn.domElement);
+sc.add(new THREE.AmbientLight(0x444466));
+const dl=new THREE.DirectionalLight(0xffeedd,1.2);dl.position.set(3,5,4);sc.add(dl);
+const bl=new THREE.DirectionalLight(0x4488ff,0.4);bl.position.set(-2,0,-3);sc.add(bl);
+
+const cg=new THREE.Group();sc.add(cg);
+
+// ===== 후반고리관 메인 튜브 (Posterior SCC) =====
+// 해부학적 위치: 시상면 기준 52° 기울어짐
+const pscMat=new THREE.MeshPhongMaterial({color:0xff5577,emissive:0x551122,transparent:true,opacity:0.8,side:THREE.DoubleSide});
+const pscGeo=new THREE.TorusGeometry(1.0,0.1,20,48);
+const psc=new THREE.Mesh(pscGeo,pscMat);
+psc.rotation.x = Math.PI/2;          // 수평
+psc.rotation.z = PSC_ANGLE * Math.PI/180; // 해부학적 각도 (52°)
+psc.rotation.y = 0.2;                // 약간의 전방 경사
+cg.add(psc);
+
+// 내부 림프액
+const flMat=new THREE.MeshPhongMaterial({color:0x4488ff,transparent:true,opacity:0.08,side:THREE.DoubleSide});
+const flMesh=new THREE.Mesh(new THREE.TorusGeometry(0.85,0.04,12,36),flMat);
+flMesh.rotation.copy(psc.rotation); cg.add(flMesh);
+
+// 이석 (구슬)
+const pe=new THREE.Mesh(new THREE.SphereGeometry(0.1,16,16),new THREE.MeshPhongMaterial({color:0xffcc33,emissive:0xff8800,emissiveIntensity:0.3}));
+pe.position.set(0.7,0.5,0); cg.add(pe);
+const gw=new THREE.Mesh(new THREE.SphereGeometry(0.16,12,12),new THREE.MeshBasicMaterial({color:0xff8800,transparent:true,opacity:0.12}));
+gw.position.copy(pe.position); cg.add(gw);
+
+// 기준선 (시상면)
+const refMat=new THREE.LineBasicMaterial({color:0x4488ff,transparent:true,opacity:0.15});
+const refGeo=new THREE.BufferGeometry();
+const refPos=new Float32Array([-1.6,0,0,1.6,0,0]);
+refGeo.setAttribute('position',new THREE.BufferAttribute(refPos,3));
+sc.add(new THREE.Line(refGeo,refMat));
+
+// 수평면 기준선
+const hRef=new THREE.LineBasicMaterial({color:0x44ff88,transparent:true,opacity:0.1});
+const hGeo=new THREE.BufferGeometry();
+const hPos=new Float32Array([0,-1.4,0,0,1.4,0]);
+hGeo.setAttribute('position',new THREE.BufferAttribute(hPos,3));
+const hLine=new THREE.Line(hGeo,hRef); hLine.rotation.x=Math.PI/2; cg.add(hLine);
+
+// 각도 마커
+const mkMat=new THREE.MeshBasicMaterial({color:0x44ff88,transparent:true,opacity:0.12});
+for(let i=0;i<12;i++){const a=(i/12)*Math.PI*2;const m=new THREE.Mesh(new THREE.SphereGeometry(0.02,6,6),mkMat);m.position.set(Math.cos(a)*1.25,Math.sin(a)*1.4,0);cg.add(m)}
+
+// 별
+const sg=new THREE.BufferGeometry();const sp=new Float32Array(2000);for(let i=0;i<2000;i++)sp[i]=(Math.random()-0.5)*80;sg.setAttribute('position',new THREE.BufferAttribute(sp,3));sc.add(new THREE.Points(sg,new THREE.PointsMaterial({color:0xffffff,size:0.03,transparent:true,opacity:0.4})));
+
+function tick(){
+  requestAnimationFrame(tick);
+  // VR 기기 각도에 따른 반고리관 회전 (보정된 g, b 사용)
+  cg.rotation.x = b*0.012 + (calibrated?0:0);
+  cg.rotation.z = g*0.012 + (calibrated?0:0);
+  
+  // 이석 위치 업데이트
+  if(!run||cur<0){const px=Math.sin(g*Math.PI/180)*0.65,py=Math.sin(b*Math.PI/180)*0.6;pe.position.x=px;pe.position.y=-py+0.3;gw.position.copy(pe.position)}
+  const s=1+Math.sin(Date.now()*0.004)*0.15;pe.scale.set(s,s,s);
+  rn.render(sc,ca);
+}
+tick();
+addEventListener('resize',()=>{ca.aspect=innerWidth/innerHeight;ca.updateProjectionMatrix();rn.setSize(innerWidth,innerHeight)});
+</script>
+</body>
+</html>
